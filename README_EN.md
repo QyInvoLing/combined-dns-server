@@ -32,39 +32,11 @@ This project was developed with rustc 1.79 (2024), so some dependency versions a
 
 The structure is documented in `config.example.toml`.
 
-### Rules for "unavailable, try the next upstream"
 
-| Upstream response | Action |
-|---|---|
-| Network error / timeout | Try the next upstream |
-| FORMERR / SERVFAIL / NOTIMP / REFUSED | Try the next upstream |
-| NOERROR with 0 answer records (NODATA, common for HTTPS/TLSA record types) | Controlled by `retry_on_empty_answer` (default: try the next upstream); if **all** upstreams return empty answers, that negative response is returned to the client (instead of SERVFAIL) |
-| NXDOMAIN | Controlled by `retry_on_nxdomain` (default: return immediately) |
-| Any other normal response | Returned to the client immediately |
+## Notes
 
-### Domain routing rules ([[rules]])
-
-- Rules are matched in configuration order, and the **first match wins**; once matched, only the upstreams listed in that rule's `upstreams` are used (resolved in the order written within the rule), with no fallback to any upstream outside the rule
-- Domains that match no rule use all upstreams (the original priority behavior)
-- `domains` uses suffix matching: `"tp-link.com"` is equivalent to `"*.tp-link.com"`, matching the domain itself and subdomains at any depth (e.g. `www.tp-link.com`, `a.b.tp-link.com`), but not `tp-link.com.hk` (list each level explicitly, or write `"*.tp-link.com.hk"`)
-- `upstreams` references the upstream's `name` field; upstreams without a configured name default to `"udp:<addr>"` / `"tcp:<addr>"` / `"doh:<url>"`. Validated at startup: names must be unique, and names referenced by rules must exist
-
-## Built-in DoH Server (server.doh)
-
-When `[server.doh]` is configured, a DoH HTTP server is started in addition to UDP/TCP, sharing the same priority-forwarding configuration as the UDP/TCP listeners:
-
-| Request | Description |
-|---|---|
-| `GET {path}?dns=<base64url>` | The query message is placed in the `dns` parameter, encoded as base64url (no padding) |
-| `POST {path}` | The request body is the raw DNS message, with `Content-Type: application/dns-message` |
-| Success response | `200`, `Content-Type: application/dns-message`, body is the raw response message |
-
-Error semantics: invalid HTTP request → `400`; path mismatch → `404`; unsupported method → `405`; message too large → `413`; wrong `Content-Type` → `415`.
-
-Notes:
-
-- When both `cert` and `key` are configured (both PEM format), HTTPS is served directly; both must be present — configuring only one causes a startup error.
-- Without cert/key it runs as plain HTTP. Clients such as browsers that require DoH over HTTPS can either enable TLS or place it behind a TLS reverse proxy (Nginx/Caddy, etc.); **to start the service locally, use mkcert to generate a root certificate and a self-signed certificate, and prepare a DNS record pointing the domain to `127.0.0.1`**.
+- For the DoH server, when both `cert` and `key` are configured (both PEM format), HTTPS is served directly; both must be present — configuring only one causes a startup error.
+- Without cert/key, the DoH server runs as plain HTTP. Clients such as browsers that require DoH over HTTPS can either enable TLS or place it behind a TLS reverse proxy (Nginx/Caddy, etc.); **to start the service locally, use mkcert to generate a root certificate and a self-signed certificate, and prepare a DNS record pointing the domain to `127.0.0.1`**.
 
 ## Project Structure
 

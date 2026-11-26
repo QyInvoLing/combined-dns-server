@@ -32,39 +32,12 @@ cargo build --release
 
 结构见 `config.example.toml`
 
-### 判定“不可用，尝试下一个上游”的规则
 
-| 上游返回 | 处理 |
-|---|---|
-| 网络错误 / 超时 | 尝试下一个 |
-| FORMERR / SERVFAIL / NOTIMP / REFUSED | 尝试下一个 |
-| NOERROR 且应答记录数为 0（NODATA，常见于 HTTPS/TLSA 等记录类型） | 由 `retry_on_empty_answer` 控制（默认尝试下一个）；若**所有**上游均为空应答，则把该否定应答返回给客户端（而非 SERVFAIL） |
-| NXDOMAIN | 由 `retry_on_nxdomain` 控制（默认直接返回） |
-| 其他正常应答 | 立即返回给客户端 |
 
-### 域名分流规则（[[rules]]）
+## 注意事项
 
-- 按配置顺序匹配，**首条命中生效**；命中后仅使用该规则 `upstreams` 列出的上游（按规则内书写顺序解析），不再尝试规则外的任何上游
-- 未命中任何规则的域名使用全部上游（原有优先级行为）
-- `domains` 为后缀匹配：`"tp-link.com"` 与 `"*.tp-link.com"` 等价，匹配域名本身及任意层级子域名（如 `www.tp-link.com`、`a.b.tp-link.com`），但不匹配 `tp-link.com.hk`（需逐级列出或写 `"*.tp-link.com.hk"`）
-- `upstreams` 引用上游的 `name` 字段；未配置 name 的上游默认名为 `"udp:<addr>"` / `"tcp:<addr>"` / `"doh:<url>"`。启动时校验：名称必须唯一、规则引用的名称必须存在
-
-## 内置 DoH 服务端（server.doh）
-
-配置 `[server.doh]` 后，除 UDP/TCP 外还会启动一个 DoH HTTP 服务端，与 UDP/TCP 监听共用同一套优先级转发配置：
-
-| 请求 | 说明 |
-|---|---|
-| `GET {path}?dns=<base64url>` | 查询报文以 base64url（无 padding）编码放在 `dns` 参数中 |
-| `POST {path}` | 请求体为原始 DNS 报文，`Content-Type: application/dns-message` |
-| 成功应答 | `200`，`Content-Type: application/dns-message`，正文为原始应答报文 |
-
-错误语义：非法 HTTP 请求 → `400`；路径不匹配 → `404`；方法不支持 → `405`；报文过大 → `413`；`Content-Type` 不符 → `415`。
-
-注意事项：
-
-- 同时配置 `cert` 与 `key`（均为 PEM 格式）后直接提供 **HTTPS**；两者必须同时出现，只配一个会在启动时报错。
-- 未配置 cert/key 时为明文 HTTP。浏览器等要求 DoH 必须走 HTTPS 的客户端，可启用 TLS 或将其置于 TLS 反向代理（Nginx/Caddy 等）之后；**如需在本地启动服务，请使用 mkcert 生成根证书和自签证书，并准备一条指向 `127.0.0.1` 的域名 DNS 记录**。
+- 为 DoH 服务端同时配置 `cert` 与 `key`（均为 PEM 格式）后直接提供 **HTTPS**；两者必须同时出现，只配一个会在启动时报错。
+- DoH 服务端未配置 cert/key 时为明文 HTTP。浏览器等要求 DoH 必须走 HTTPS 的客户端，可启用 TLS 或将其置于 TLS 反向代理（Nginx/Caddy 等）之后；**如需在本地启动服务，请使用 mkcert 生成根证书和自签证书，并准备一条指向 `127.0.0.1` 的域名 DNS 记录**。
 
 ## 项目结构
 
