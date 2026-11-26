@@ -1,0 +1,55 @@
+[server]
+# 监听地址
+listen = "0.0.0.0:53"
+# 上游返回 NOERROR 但没有任何应答记录时，继续尝试下一个上游
+retry_on_empty_answer = true
+# 上游返回 NXDOMAIN 时，继续尝试下一个上游（默认 false，因为 NXDOMAIN 是权威否定应答）
+retry_on_nxdomain = false
+
+# 可选：内置 DoH（RFC 8484）服务端，不配置则不启动
+# 支持 GET /dns-query?dns=<base64url> 与 POST /dns-query（application/dns-message）
+# 同时配置 cert 与 key 后直接提供 HTTPS（TLS，rustls/ring）；两者都不配置则为明文 HTTP
+[server.doh]
+listen = "0.0.0.0:5380"
+# 请求路径，须以 / 开头，默认 "/dns-query"
+path = "/dns-query"
+# 可选：本地证书与私钥（PEM 格式），同时配置后启用 HTTPS
+# 如需在本地启动服务，请使用 mkcert 生成根证书和自签证书，并准备一条指向 127.0.0.1 的域名 DNS 记录
+# cert = "server.crt"
+# key = "server.key"
+
+# 上游 DNS 列表：按书写顺序即优先级，依次尝试，成功即返回
+# 支持三种类型：udp / tcp / doh，timeout_ms 为该上游的超时时间
+# 可选 name 字段：上游名称，供 [[rules]] 分流规则引用；未配置此字段时，name为 "udp/tcp:<addr>"
+
+[[upstreams]]
+name = "cloudflare"
+type = "udp"
+addr = "1.1.1.1:53"
+timeout_ms = 1000
+
+[[upstreams]]
+name = "alidns"
+type = "doh"
+url = "https://dns.alidns.com/dns-query"
+timeout_ms = 1000
+
+[[upstreams]]
+name = "dohpub"
+type = "doh"
+url = "https://doh.pub/dns-query"
+timeout_ms = 1000
+
+[[upstreams]]
+name = "local"
+type = "udp"
+url = "127.0.0.1"
+timeout_ms = 1000
+# 域名分流规则（可选）：按顺序匹配，首条命中的规则生效；
+# 命中后仅使用该规则指定的上游（按规则内书写顺序）解析，不再尝试其他上游；
+# 未命中任何规则的域名使用全部上游。
+# domains 支持后缀匹配："company.com" 与 "*.company.com" 等价，匹配自身及任意层级子域名
+
+[[rules]]
+domains = ["company.com", "company.com.hk"]
+upstreams = ["alidns", "local"]
